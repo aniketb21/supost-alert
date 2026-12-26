@@ -19,6 +19,13 @@ class Classify(unittest.TestCase):
             ("Room in 4B2B Rains Appartment on Campus", "", "on"), ("Dog sitting - EVGR", "", "nothousing"),
         ]: self.assertEqual(classify(t, b)["tier"], want, t)
 
+class Format(unittest.TestCase):
+    def test_posted_is_pacific(self):
+        for utc, want in [("2026-12-26T16:13:58.848+00:00", "Posted Sat Dec 26, 8:13 AM PT"),
+                          ("2026-12-26T16:02:39.77+00:00", "Posted Sat Dec 26, 8:02 AM PT"),
+                          ("2027-07-02T06:05:00+00:00", "Posted Thu Jul 1, 11:05 PM PT")]:
+            self.assertEqual(check.posted({"created_at": utc}), want)
+
 class Run(unittest.TestCase):
     def setUp(self):
         self.sent, self.down, self.nodesc, self.nopush = [], False, False, False
@@ -44,15 +51,15 @@ class Run(unittest.TestCase):
         self.assertEqual(self.go(), (0, ["Supost: Open now"]))
         self.assertEqual(self.go(), (0, []))
         self.posts.append(self.post(3, "Munger room")); self.posts.append(self.post(4, "Looking for housing"))
-        self.assertEqual(self.go()[1], ["🟢 On campus: Munger room"])
+        self.assertEqual(self.go()[1], ["🟢 [On campus] Munger room"])
         self.assertEqual(self.go()[1], [])
     def test_failed_push_is_retried(self):
         self.go(); self.posts.append(self.post(3, "Rains room")); self.nopush = True
         self.assertEqual(self.go()[0], 1); self.nopush = False
-        self.assertIn("🟢 On campus: Rains room", self.go()[1])
+        self.assertIn("🟢 [On campus] Rains room", self.go()[1])
     def test_missing_description_still_alerts(self):
         self.go(); self.posts.append(self.post(3, "Lovely room")); self.nodesc = True
-        self.assertEqual([self.go()[1] for _ in range(4)], [[], [], ["🟡 Unsure: Lovely room"], []])
+        self.assertEqual([self.go()[1] for _ in range(4)], [[], [], ["🟡 [Unsure] Lovely room"], []])
     def test_outage_warns_once_then_recovers(self):
         self.go(); self.down = True
         self.assertEqual([len(self.go()[1]) for _ in range(5)], [0, 0, 1, 0, 0]); self.down = False

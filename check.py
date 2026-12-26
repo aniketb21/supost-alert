@@ -1,12 +1,13 @@
 import datetime as dt, json, os, re, sys, time, urllib.parse, urllib.request
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from classify import classify
 
 API = "https://supost.com/api/public/listings"
 DETAILS = "https://mcp.supost.com/mcp"
 STATE = Path(os.environ.get("STATE_FILE") or Path(__file__).with_name("state.json"))
 UA = {"User-Agent": "supost-housing-alert/1.0", "Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
-LABEL = {"on": "🟢 On campus", "near": "🔵 Near campus", "unsure": "🟡 Unsure"}
+LABEL = {"on": "🟢 [On campus]", "near": "🔵 [Near campus]", "unsure": "🟡 [Unsure]"}
 SUBLET = re.compile(r"subl(?:et|ease|icens)|room for rent|studio for rent", re.I)
 DETAIL_GAP = 1.1  # rate limit is 60/min
 DETAIL_TRIES = 3
@@ -50,10 +51,14 @@ def push(title, message, click=None, priority=4):
 def price(p):
     return f"${p['price']:,.0f}" if p.get("price") else "no price"
 
+def posted(p):
+    t = dt.datetime.fromisoformat(p["created_at"]).astimezone(ZoneInfo("America/Los_Angeles"))
+    return f"Posted {t:%a %b} {t.day}, {t.hour % 12 or 12}:{t:%M %p} PT"
+
 def alert_text(p, c, body):
     flags = [x for x in (c["gender"], c["pending"] and "marked PENDING",
                          p.get("stanford_verified") and "Stanford-verified poster") if x]
-    text = " | ".join([price(p)] + flags) + f"\nWhy: {c['why']}"
+    text = " | ".join([price(p)] + flags) + f"\n{posted(p)}\nWhy: {c['why']}"
     return text + ("\n\n" + body[:500] + ("..." if len(body) > 500 else "") if body else "")
 
 def collect():
@@ -84,13 +89,13 @@ def run(state, now):
             c = classify(p["title"], body)
         if c["tier"] in LABEL:
             if first: starter.append((p, c))
-            else: push(f"{LABEL[c['tier']]}: {p['title']}"[:200], alert_text(p, c, body), p["url"])
+            else: push(f"{LABEL[c['tier']]} {p['title']}"[:200], alert_text(p, c, body), p["url"])
         if not first: seen[key] = [p["created_at"][:10], c["tier"]]
         else: state["_new"][key] = [p["created_at"][:10], c["tier"]]
         tries.pop(key, None)
         print(key, c["tier"])
     if first:
-        send_list("Open now", [f"{LABEL[c['tier']]} {price(p)} {p['title'][:90]}\n{p['url']}"
+        send_list("Open now", [f"{LABEL[c['tier']]} {price(p)} {p['title'][:90]}\n{posted(p)}\n{p['url']}"
                                for t in LABEL for p, c in starter if c["tier"] == t])
         seen.update(state["_new"])
         state["last_summary"] = now.date().isoformat()
@@ -111,7 +116,7 @@ def summary(posts, seen, now):
     since = (now - dt.timedelta(hours=24)).isoformat()
     day = [p for p in posts if p["created_at"] >= since and str(p["id"]) in seen]
     sent = sum(seen[str(p["id"])][1] in LABEL for p in day)
-    skipped = [f"[{seen[str(p['id'])][1]}] {p['title'][:90]}\n{p['url']}" for p in day if seen[str(p["id"])][1] not in LABEL]
+    skipped = [f"[{seen[str(p['id'])][1]}] {p['title'][:90]}\n{posted(p)}\n{p['url']}" for p in day if seen[str(p["id"])][1] not in LABEL]
     send_list("daily check-in", [f"Working. Last 24h: {sent} sent, {len(skipped)} skipped." + (" Skipped:" if skipped else "")] + skipped, 3)
 
 def main():
