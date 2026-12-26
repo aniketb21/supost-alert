@@ -55,11 +55,9 @@ def posted(p):
     t = dt.datetime.fromisoformat(p["created_at"]).astimezone(ZoneInfo("America/Los_Angeles"))
     return f"Posted {t:%a %b} {t.day}, {t.hour % 12 or 12}:{t:%M %p} PT"
 
-def alert_text(p, c, body):
-    flags = [x for x in (c["gender"], c["pending"] and "marked PENDING",
-                         p.get("stanford_verified") and "Stanford-verified poster") if x]
-    text = " | ".join([price(p)] + flags) + f"\n{posted(p)}\nWhy: {c['why']}"
-    return text + ("\n\n" + body[:500] + ("..." if len(body) > 500 else "") if body else "")
+def entry(p, c):
+    gender = f" [{c['gender']}]" if c["gender"] else ""
+    return f"{LABEL[c['tier']]}{gender} {price(p)} {p['title'][:150]}\n{posted(p)}\n{p['url']}"
 
 def collect():
     posts = {p["id"]: p for p in listings(pages=2, cat=3)}
@@ -89,14 +87,13 @@ def run(state, now):
             c = classify(p["title"], body)
         if c["tier"] in LABEL:
             if first: starter.append((p, c))
-            else: push(f"{LABEL[c['tier']]} {p['title']}"[:200], alert_text(p, c, body), p["url"])
+            else: push("Supost: New post", entry(p, c), p["url"])
         if not first: seen[key] = [p["created_at"][:10], c["tier"]]
         else: state["_new"][key] = [p["created_at"][:10], c["tier"]]
         tries.pop(key, None)
         print(key, c["tier"])
     if first:
-        send_list("Open now", [f"{LABEL[c['tier']]} {price(p)} {p['title'][:90]}\n{posted(p)}\n{p['url']}"
-                               for t in LABEL for p, c in starter if c["tier"] == t])
+        send_list("Open now", [entry(p, c) for t in LABEL for p, c in starter if c["tier"] == t])
         seen.update(state["_new"])
         state["last_summary"] = now.date().isoformat()
     elif state.get("last_summary") != now.date().isoformat() and now.hour >= SUMMARY_HOUR_UTC:

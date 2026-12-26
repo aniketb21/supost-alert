@@ -26,6 +26,12 @@ class Format(unittest.TestCase):
                           ("2027-07-02T06:05:00+00:00", "Posted Thu Jul 1, 11:05 PM PT")]:
             self.assertEqual(check.posted({"created_at": utc}), want)
 
+class Entry(unittest.TestCase):
+    def test_entry(self):
+        p = dict(title="EVGR studio", price=1860, url="https://supost.com/post/x-1", created_at="2026-12-26T16:13:58.848+00:00")
+        self.assertEqual(check.entry(p, {"tier": "on", "gender": None}),
+                         "🟢 [On campus] $1,860 EVGR studio\nPosted Sat Dec 26, 8:13 AM PT\nhttps://supost.com/post/x-1")
+
 class Run(unittest.TestCase):
     def setUp(self):
         self.sent, self.down, self.nodesc, self.nopush = [], False, False, False
@@ -40,7 +46,7 @@ class Run(unittest.TestCase):
             return ""
         def push(t, m, click=None, priority=4):
             if self.nopush: raise OSError
-            self.sent.append(t)
+            self.sent.append(m.split("\n")[0] if t == "Supost: New post" else t)
         check.listings, check.description, check.push = listings, desc, push
     def post(self, i, t):
         return dict(id=i, title=t, price=1000, category="housing", url=f"u{i}", created_at=dt.datetime.now(dt.timezone.utc).isoformat(), stanford_verified=True)
@@ -51,15 +57,15 @@ class Run(unittest.TestCase):
         self.assertEqual(self.go(), (0, ["Supost: Open now"]))
         self.assertEqual(self.go(), (0, []))
         self.posts.append(self.post(3, "Munger room")); self.posts.append(self.post(4, "Looking for housing"))
-        self.assertEqual(self.go()[1], ["🟢 [On campus] Munger room"])
+        self.assertEqual(self.go()[1], ["🟢 [On campus] $1,000 Munger room"])
         self.assertEqual(self.go()[1], [])
     def test_failed_push_is_retried(self):
         self.go(); self.posts.append(self.post(3, "Rains room")); self.nopush = True
         self.assertEqual(self.go()[0], 1); self.nopush = False
-        self.assertIn("🟢 [On campus] Rains room", self.go()[1])
+        self.assertIn("🟢 [On campus] $1,000 Rains room", self.go()[1])
     def test_missing_description_still_alerts(self):
         self.go(); self.posts.append(self.post(3, "Lovely room")); self.nodesc = True
-        self.assertEqual([self.go()[1] for _ in range(4)], [[], [], ["🟡 [Unsure] Lovely room"], []])
+        self.assertEqual([self.go()[1] for _ in range(4)], [[], [], ["🟡 [Unsure] $1,000 Lovely room"], []])
     def test_outage_warns_once_then_recovers(self):
         self.go(); self.down = True
         self.assertEqual([len(self.go()[1]) for _ in range(5)], [0, 0, 1, 0, 0]); self.down = False
