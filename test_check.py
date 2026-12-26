@@ -1,0 +1,61 @@
+import datetime as dt, json, os, tempfile, unittest
+from pathlib import Path
+import check
+from classify import classify
+
+class Classify(unittest.TestCase):
+    def test_tiers(self):
+        for t, b, want in [
+            ("Room in College Terrace, 10 min bike to the Oval", "", "near"),
+            ("Private room", "On Yale St, Palo Alto. 10-minute bike to campus", "near"),
+            ("10 min bike to Stanford", "", "unsure"), ("Room 1 mile from Stanford", "", "unsure"),
+            ("Room in Menlo Park, 7 min bike to campus", "", "out"),
+            ("Nice room", "Near Stanford. Convenient access to Caltrain to San Francisco", "unsure"),
+            ("Room in Menlo Park or EVGR swap", "", "on"), ("Menlo Park room", "Actually located in EVGR A", "unsure"),
+            ("House sublet", "2-car garage with EV charger, in Menlo Park", "out"),
+            ("Looking for an On-Campus Sublet (EVGR)", "", "wanted"),
+            ("Looking to sublet 1BR/1BA from 4th of July to mid-September in Kennedy", "", "on"),
+            ("Now to Dec 26 On-Campus Room available for 800 dollars", "", "on"),
+            ("Room in 4B2B Rains Appartment on Campus", "", "on"), ("Dog sitting - EVGR", "", "nothousing"),
+        ]: self.assertEqual(classify(t, b)["tier"], want, t)
+
+class Run(unittest.TestCase):
+    def setUp(self):
+        self.sent, self.down, self.nodesc, self.nopush = [], False, False, False
+        self.posts = [self.post(1, "EVGR studio"), self.post(2, "Room in Menlo Park")]
+        check.STATE = Path(tempfile.mkdtemp()) / "state.json"
+        check.DETAIL_GAP = 0
+        def listings(pages=2, **k):
+            if self.down: raise OSError
+            return self.posts if "cat" in k else []
+        def desc(i):
+            if self.nodesc: raise OSError
+            return ""
+        def push(t, m, click=None, priority=4):
+            if self.nopush: raise OSError
+            self.sent.append(t)
+        check.listings, check.description, check.push = listings, desc, push
+    def post(self, i, t):
+        return dict(id=i, title=t, price=1000, category="housing", url=f"u{i}", created_at=dt.datetime.now(dt.timezone.utc).isoformat(), stanford_verified=True)
+    def go(self):
+        code = check.main(); s, self.sent[:] = list(self.sent), []
+        return code, [x for x in s if "daily" not in x]
+    def test_flow(self):
+        self.assertEqual(self.go(), (0, ["Supost: Open now"]))
+        self.assertEqual(self.go(), (0, []))
+        self.posts.append(self.post(3, "Munger room")); self.posts.append(self.post(4, "Looking for housing"))
+        self.assertEqual(self.go()[1], ["🟢 On campus: Munger room"])
+        self.assertEqual(self.go()[1], [])
+    def test_failed_push_is_retried(self):
+        self.go(); self.posts.append(self.post(3, "Rains room")); self.nopush = True
+        self.assertEqual(self.go()[0], 1); self.nopush = False
+        self.assertIn("🟢 On campus: Rains room", self.go()[1])
+    def test_missing_description_still_alerts(self):
+        self.go(); self.posts.append(self.post(3, "Lovely room")); self.nodesc = True
+        self.assertEqual([self.go()[1] for _ in range(4)], [[], [], ["🟡 Unsure: Lovely room"], []])
+    def test_outage_warns_once_then_recovers(self):
+        self.go(); self.down = True
+        self.assertEqual([len(self.go()[1]) for _ in range(5)], [0, 0, 1, 0, 0]); self.down = False
+        self.assertEqual(self.go()[1], ["Supost alert is working again"])
+
+if __name__ == "__main__": unittest.main()
