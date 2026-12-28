@@ -5,22 +5,31 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: check
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v5
-      - name: Check Supost
+      - name: Check every 3 minutes
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: python3 check.py
-      - name: Save which posts were seen
-        if: always()
         run: |
-          git add state.json
-          git diff --cached --quiet && exit 0
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Update seen posts"
-          git push -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          end=$((SECONDS + 5 * 3600))
+          while [ $SECONDS -lt $end ]; do
+            date -u
+            python3 check.py || true
+            git add state.json
+            git diff --cached --quiet || git commit -qm "Update seen posts"
+            git pull -q --rebase && git push -q || true
+            sleep 180
+          done
+      - name: Start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run check.yml -R ${{ github.repository }}

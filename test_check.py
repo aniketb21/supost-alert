@@ -17,6 +17,7 @@ class Classify(unittest.TestCase):
             ("Looking to sublet 1BR/1BA from 4th of July to mid-September in Kennedy", "", "on"),
             ("Now to Dec 26 On-Campus Room available for 800 dollars", "", "on"),
             ("Room in 4B2B Rains Appartment on Campus", "", "on"), ("Dog sitting - EVGR", "", "nothousing"),
+            ("Room Available in Family Home Near Stanford", "home on the southwest side of Stanford campus, near Kite Hill. 10-minute bike ride to the centre of campus", "on"),
         ]: self.assertEqual(classify(t, b)["tier"], want, t)
 
 class Format(unittest.TestCase):

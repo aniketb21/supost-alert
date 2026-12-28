@@ -2,8 +2,8 @@ import re
 I = re.I
 RES = (r"evgr|escondido(?: village)?(?: graduate)?|\bEV\b(?! ?(?:charg|car|outlet|plug|parking))|munger|\brains\b|lyman|schwab(?: resid)?"
        r"|kennedy|mirrielees|mcfarland|quillen|hulme|abrams|blackwelder|hoskins|barnes|\bstudios? [1-6]\b"
-       r"|crothers|branner|wilbur|stern hall|florence moore|flomo|lagunita|roble\b|toyon|gerhard casper|governor'?s corner")
-ONPHR = r"on[- ]campus|stanford (?:graduate |grad |student |university )?(?:housing|residences?|dorms?)\b|R&DE|graduate residences?|campus (?:apartment|housing|studio)|(?:on|heart of)(?: the)? stanford(?: university)? campus"
+       r"|crothers|branner|wilbur|stern hall|florence moore|flomo|lagunita|roble\b|toyon|gerhard casper|governor'?s corner|kite hill|pine hill|san juan hill|frenchman'?s|peter coutts|pearce mitchell|olmsted (?:road|rd|terrace)|alvarado row|salvatierra|mayfield ave")
+ONPHR = r"on[- ]campus|stanford (?:graduate |grad |student |university )?(?:housing|residences?|dorms?)\b|R&DE|graduate residences?|campus (?:apartment|housing|studio)|(?:on|heart of|(?:north|south|east|west)\w* (?:side|part|end|edge) of)(?: the)? stanford(?: university)? campus"
 # near EV, not in EV
 PROX = re.compile(r"(?:\bnear(?:by)?|next to|close to|behind|across from|adjacent to|walk(?:ing)?(?: distance)? to|bik(?:e|ing) to|min(?:ute)?s?(?: \w+)? (?:to|from)|\b\d+ ?m to|from|opposite|beside)(?: the)?(?: \w+)?\s*$", I)
 NEG = re.compile(r"(?:not|off[- ]campus|isn't|non)\W*(?:\w+\W+)?$", I)
