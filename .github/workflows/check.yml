@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      minutes:
+        default: "300"
 permissions:
   contents: write
   actions: write
@@ -17,10 +20,11 @@ jobs:
       - name: Check every 3 minutes
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          MINUTES: ${{ inputs.minutes }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          end=$((SECONDS + 5 * 3600))
+          end=$((SECONDS + ${MINUTES:-300} * 60))
           while [ $SECONDS -lt $end ]; do
             date -u
             python3 check.py || true
