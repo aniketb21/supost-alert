@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v5
-      - name: Check every 3 minutes
+      - name: Check every minute
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           MINUTES: ${{ inputs.minutes }}
@@ -31,7 +31,7 @@ jobs:
             git add state.json
             git diff --cached --quiet || git commit -qm "Update seen posts"
             git pull -q --rebase && git push -q || true
-            sleep 180
+            sleep 45
           done
       - name: Start the next run
         env:
