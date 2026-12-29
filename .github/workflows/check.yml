@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
       - name: Check every minute
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
@@ -25,12 +27,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           end=$((SECONDS + ${MINUTES:-300} * 60))
+          git log -1 --format='start %H'
           while [ $SECONDS -lt $end ]; do
             date -u
             python3 check.py || true
             git add state.json
             git diff --cached --quiet || git commit -qm "Update seen posts"
-            git pull -q --rebase && git push -q || true
+            git pull -q --rebase && git push -q || git rebase --abort || true
             sleep 45
           done
       - name: Start the next run
